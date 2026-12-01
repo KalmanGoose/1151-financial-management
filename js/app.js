@@ -952,10 +952,327 @@ function filterRatioCategory(cat, btn) {
       </div>
     `;
    }
+
+   if (mod.type === 'practice_panel') {
+    html += renderPracticePanelHtml(hw.id, mod);
+   }
   });
 
   container.innerHTML = html;
   renderThoughts();
+  if (modules.some(m => m.type === 'practice_panel' && m.calculator)) {
+   runDdmSimulator(hw.id);
+  }
+ }
+
+ /* ================= 🎯 互動考題練習與二階段 DDM 演練器 ================= */
+ const PRACTICE_BANK_CACHE = {};
+
+ function renderPracticePanelHtml(hwId, mod) {
+  const qs = mod.questions || [];
+  PRACTICE_BANK_CACHE[hwId] = qs;
+  const qHtml = qs.map((q, idx) => {
+   const qKey = `${hwId}_q${idx}`;
+   let inputArea = '';
+   if (q.kind === 'choice') {
+    const opts = (q.options || []).map((opt, oi) => `
+      <button type="button" class="practice-choice-btn" id="${qKey}_opt_${oi}" onclick="selectPracticeChoice('${hwId}', ${idx}, ${oi})">${opt}</button>
+    `).join('');
+    inputArea = `
+      <div class="practice-choices">${opts}</div>
+      <div class="practice-input-row">
+        <button type="button" class="btn btn-primary btn-sm" onclick="checkPracticeAnswer('${hwId}', ${idx})">核對答案</button>
+        ${q.hint ? `<button type="button" class="btn btn-sm" onclick="togglePracticeHint('${qKey}')">查看公式提示</button>` : ''}
+      </div>
+    `;
+   } else {
+    inputArea = `
+      <div class="practice-input-row">
+        <input type="number" step="0.01" inputmode="decimal" class="practice-num-input" id="${qKey}_input" placeholder="輸入你的計算結果（例：378.46）">
+        <button type="button" class="btn btn-primary btn-sm" onclick="checkPracticeAnswer('${hwId}', ${idx})">立即批改</button>
+        ${q.hint ? `<button type="button" class="btn btn-sm" onclick="togglePracticeHint('${qKey}')">查看公式提示</button>` : ''}
+      </div>
+    `;
+   }
+
+   return `
+     <div class="practice-q-card" id="${qKey}_card">
+       <div class="practice-q-top">
+         <span class="badge">${q.tag || `考題練習 ${idx + 1}`}</span>
+         <span id="${qKey}_status" style="font-size:12px; font-weight:700; color:var(--text-muted);">尚未作答</span>
+       </div>
+       <div class="practice-q-title">${idx + 1}. ${q.prompt}</div>
+       ${inputArea}
+       ${q.hint ? `<div class="practice-hint-box" id="${qKey}_hint" style="display:none;">💡 公式提示：${q.hint}</div>` : ''}
+       <div class="practice-explain-box" id="${qKey}_explain" style="display:none;"></div>
+     </div>
+   `;
+  }).join('');
+
+  const calcHtml = mod.calculator ? `
+    <div class="ddm-sim-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0; font-size:15.5px;">🧮 二階段股利折現（非固定成長）自由試算與出題演練器</h3>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" onclick="applyDdmPreset('${hwId}', 'q12')">套用 進階題 5-12</button>
+          <button type="button" class="btn btn-sm" onclick="applyDdmPreset('${hwId}', 'ex58')">套用 例題 5-8</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="generateRandomDdmProblem('${hwId}')">🎲 隨機出考題</button>
+        </div>
+      </div>
+      <p id="${hwId}_sim_prompt" style="font-size:12.5px; color:var(--text-muted); margin:6px 0 0 0;">
+        輸入題目參數即可同時驗算「逐期四捨五入取 2 位小數」與「全程精確計算」兩種結果；點擊「隨機出考題」可自行手算後再比對！
+      </p>
+      <div class="ddm-sim-inputs">
+        <div class="ddm-field">
+          <label for="${hwId}_sim_type">起始股利給法</label>
+          <select id="${hwId}_sim_type" onchange="runDdmSimulator('${hwId}')">
+            <option value="D0">今年已發股利 D0</option>
+            <option value="D1">明年預計股利 D1</option>
+          </select>
+        </div>
+        <div class="ddm-field">
+          <label for="${hwId}_sim_d">股利金額 (元)</label>
+          <input type="number" step="0.01" inputmode="decimal" id="${hwId}_sim_d" value="3" oninput="runDdmSimulator('${hwId}')">
+        </div>
+        <div class="ddm-field">
+          <label for="${hwId}_sim_gs">超成長期各年成長率 (%)</label>
+          <input type="text" id="${hwId}_sim_gs" value="7, 8, 9, 10, 11" oninput="runDdmSimulator('${hwId}')">
+        </div>
+        <div class="ddm-field">
+          <label for="${hwId}_sim_gf">第 n+1 年起穩定成長率 gf (%)</label>
+          <input type="number" step="0.1" inputmode="decimal" id="${hwId}_sim_gf" value="5" oninput="runDdmSimulator('${hwId}')">
+        </div>
+        <div class="ddm-field">
+          <label for="${hwId}_sim_r">股東要求報酬率 R (%)</label>
+          <input type="number" step="0.1" inputmode="decimal" id="${hwId}_sim_r" value="6" oninput="runDdmSimulator('${hwId}')">
+        </div>
+      </div>
+      <div id="${hwId}_sim_output"></div>
+    </div>
+  ` : '';
+
+  return `
+    <div class="card" style="margin-top: 20px;">
+      <div class="practice-header-bar">
+        <div>
+          <h2 style="font-size: 17px; margin: 0;">${mod.title || '🎯 考題互動練習面板'}</h2>
+          <p style="font-size: 13px; color: var(--text-muted); margin: 4px 0 0 0;">${mod.description || '練習原題與高頻考題變形，支援兩種小數取捨算法比對與即時詳解：'}</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="practice-score-pill" id="${hwId}_score_pill">答對：0 / ${qs.length}</span>
+          <button type="button" class="btn btn-sm" onclick="resetPracticePanel('${hwId}')">重設</button>
+        </div>
+      </div>
+      <div class="practice-q-list">${qHtml}</div>
+      ${calcHtml}
+    </div>
+  `;
+ }
+
+ const PRACTICE_SELECTED_CHOICES = {};
+
+ function selectPracticeChoice(hwId, idx, optIdx) {
+  const qKey = `${hwId}_q${idx}`;
+  PRACTICE_SELECTED_CHOICES[qKey] = optIdx;
+  const q = (PRACTICE_BANK_CACHE[hwId] || [])[idx];
+  if (!q) return;
+  (q.options || []).forEach((_, i) => {
+   const btn = document.getElementById(`${qKey}_opt_${i}`);
+   if (btn) btn.classList.toggle('selected', i === optIdx);
+  });
+ }
+
+ function togglePracticeHint(qKey) {
+  const el = document.getElementById(`${qKey}_hint`);
+  if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+ }
+
+ function checkPracticeAnswer(hwId, idx) {
+  const qs = PRACTICE_BANK_CACHE[hwId] || [];
+  const q = qs[idx];
+  if (!q) return;
+  const qKey = `${hwId}_q${idx}`;
+  const card = document.getElementById(`${qKey}_card`);
+  const statusEl = document.getElementById(`${qKey}_status`);
+  const explainEl = document.getElementById(`${qKey}_explain`);
+
+  let isCorrect = false;
+  if (q.kind === 'choice') {
+   const picked = PRACTICE_SELECTED_CHOICES[qKey];
+   if (picked === undefined) {
+    showToast("請先點選一個選項！");
+    return;
+   }
+   isCorrect = picked === q.answerIndex;
+  } else {
+   const inputEl = document.getElementById(`${qKey}_input`);
+   const val = inputEl ? parseFloat(inputEl.value) : NaN;
+   if (Number.isNaN(val)) {
+    showToast("請先輸入數字答案！");
+    return;
+   }
+   const validList = Array.isArray(q.answers) ? q.answers : [q.answer];
+   const tol = q.tolerance !== undefined ? q.tolerance : 0.03;
+   isCorrect = validList.some(ans => Math.abs(val - ans) <= tol);
+  }
+
+  if (card) {
+   card.classList.remove('is-correct', 'is-wrong');
+   card.classList.add(isCorrect ? 'is-correct' : 'is-wrong');
+  }
+  if (statusEl) {
+   statusEl.innerText = isCorrect ? '✅ 答對了！' : '❌ 再核對算式';
+   statusEl.style.color = isCorrect ? 'var(--positive)' : 'var(--negative)';
+  }
+  if (explainEl) {
+   explainEl.style.display = 'block';
+   explainEl.textContent = q.explanation || '';
+  }
+
+  // 更新答對題數
+  let correctCount = 0;
+  qs.forEach((_, i) => {
+   const c = document.getElementById(`${hwId}_q${i}_card`);
+   if (c && c.classList.contains('is-correct')) correctCount++;
+  });
+  const pill = document.getElementById(`${hwId}_score_pill`);
+  if (pill) pill.innerText = `答對：${correctCount} / ${qs.length}`;
+ }
+
+ function resetPracticePanel(hwId) {
+  const qs = PRACTICE_BANK_CACHE[hwId] || [];
+  qs.forEach((q, idx) => {
+   const qKey = `${hwId}_q${idx}`;
+   delete PRACTICE_SELECTED_CHOICES[qKey];
+   const card = document.getElementById(`${qKey}_card`);
+   const statusEl = document.getElementById(`${qKey}_status`);
+   const explainEl = document.getElementById(`${qKey}_explain`);
+   const hintEl = document.getElementById(`${qKey}_hint`);
+   const inputEl = document.getElementById(`${qKey}_input`);
+   if (card) card.classList.remove('is-correct', 'is-wrong');
+   if (statusEl) { statusEl.innerText = '尚未作答'; statusEl.style.color = 'var(--text-muted)'; }
+   if (explainEl) explainEl.style.display = 'none';
+   if (hintEl) hintEl.style.display = 'none';
+   if (inputEl) inputEl.value = '';
+   if (q.kind === 'choice') {
+    (q.options || []).forEach((_, i) => {
+     const btn = document.getElementById(`${qKey}_opt_${i}`);
+     if (btn) btn.classList.remove('selected');
+    });
+   }
+  });
+  const pill = document.getElementById(`${hwId}_score_pill`);
+  if (pill) pill.innerText = `答對：0 / ${qs.length}`;
+ }
+
+ function roundHalfUp2(val) {
+  return Math.round((val + Number.EPSILON) * 100) / 100;
+ }
+
+ function applyDdmPreset(hwId, preset) {
+  const typeEl = document.getElementById(`${hwId}_sim_type`);
+  const dEl = document.getElementById(`${hwId}_sim_d`);
+  const gsEl = document.getElementById(`${hwId}_sim_gs`);
+  const gfEl = document.getElementById(`${hwId}_sim_gf`);
+  const rEl = document.getElementById(`${hwId}_sim_r`);
+  if (preset === 'q12') {
+   typeEl.value = 'D0'; dEl.value = '3'; gsEl.value = '7, 8, 9, 10, 11'; gfEl.value = '5'; rEl.value = '6';
+  } else if (preset === 'ex58') {
+   typeEl.value = 'D0'; dEl.value = '2'; gsEl.value = '8, 10, 12, 11, 9'; gfEl.value = '3'; rEl.value = '5';
+  }
+  runDdmSimulator(hwId);
+ }
+
+ function generateRandomDdmProblem(hwId) {
+  const isD1 = Math.random() < 0.35;
+  const dVal = (Math.floor(Math.random() * 6) + 2) * 0.5 + 1; // 2.0 ~ 4.5
+  const years = Math.floor(Math.random() * 3) + 3; // 3~5 years
+  const rates = [];
+  for (let i = 0; i < (isD1 ? years - 1 : years); i++) {
+   rates.push(Math.floor(Math.random() * 8) + 6); // 6% ~ 13%
+  }
+  const gf = Math.floor(Math.random() * 4) + 2; // 2% ~ 5%
+  const r = gf + Math.floor(Math.random() * 4) + 2; // R > gf (gap 2~5%)
+  document.getElementById(`${hwId}_sim_type`).value = isD1 ? 'D1' : 'D0';
+  document.getElementById(`${hwId}_sim_d`).value = dVal.toFixed(1);
+  document.getElementById(`${hwId}_sim_gs`).value = rates.join(', ');
+  document.getElementById(`${hwId}_sim_gf`).value = gf;
+  document.getElementById(`${hwId}_sim_r`).value = r;
+  runDdmSimulator(hwId);
+  showToast("已生成隨機考題參數，可先手算再核對下方雙算法結果！");
+ }
+
+ function runDdmSimulator(hwId) {
+  const outEl = document.getElementById(`${hwId}_sim_output`);
+  if (!outEl) return;
+  const isD1 = document.getElementById(`${hwId}_sim_type`).value === 'D1';
+  const dStart = parseFloat(document.getElementById(`${hwId}_sim_d`).value);
+  const gsRaw = document.getElementById(`${hwId}_sim_gs`).value;
+  const gfPct = parseFloat(document.getElementById(`${hwId}_sim_gf`).value);
+  const rPct = parseFloat(document.getElementById(`${hwId}_sim_r`).value);
+
+  const gs = gsRaw.split(/[,，\s]+/).map(s => parseFloat(s) / 100).filter(n => !Number.isNaN(n));
+  const gf = gfPct / 100;
+  const R = rPct / 100;
+
+  if (Number.isNaN(dStart) || dStart <= 0 || Number.isNaN(gf) || Number.isNaN(R) || (!isD1 && gs.length === 0)) {
+   outEl.innerHTML = `<div style="padding:10px; color:var(--text-muted); font-size:13px;">請輸入完整且合法的數值參數。</div>`;
+   return;
+  }
+  if (R <= gf) {
+   outEl.innerHTML = `<div style="padding:12px; border-radius:8px; background:var(--negative-bg); border:1px solid var(--negative-border); color:var(--negative-text); font-size:13px;">⚠️ 模型限制：要求報酬率 <b>R (${rPct}%)</b> 必須大於穩定成長率 <b>gf (${gfPct}%)</b>，否則第二階段固定成長公式 (5-6) 分母 R - gf ≤ 0 無法收斂！</div>`;
+   return;
+  }
+
+  // 算法一：逐期四捨五入至小數第 2 位
+  const dR2 = isD1 ? [roundHalfUp2(dStart)] : [];
+  let curR2 = roundHalfUp2(dStart);
+  gs.forEach(g => {
+   curR2 = roundHalfUp2(curR2 * (1 + g));
+   dR2.push(curR2);
+  });
+  const n = dR2.length;
+  const pvR2List = dR2.map((dt, idx) => roundHalfUp2(dt / Math.pow(1 + R, idx + 1)));
+  const psR2 = roundHalfUp2(pvR2List.reduce((a, b) => a + b, 0));
+  const dn1R2 = roundHalfUp2(dR2[n - 1] * (1 + gf));
+  const pnR2 = dn1R2 / (R - gf);
+  const pfR2 = roundHalfUp2(pnR2 / Math.pow(1 + R, n));
+  const p0R2 = roundHalfUp2(psR2 + pfR2);
+
+  // 算法二：全程不四捨五入精確計算
+  const dEx = isD1 ? [dStart] : [];
+  let curEx = dStart;
+  gs.forEach(g => {
+   curEx = curEx * (1 + g);
+   dEx.push(curEx);
+  });
+  const pvExList = dEx.map((dt, idx) => dt / Math.pow(1 + R, idx + 1));
+  const psEx = pvExList.reduce((a, b) => a + b, 0);
+  const dn1Ex = dEx[n - 1] * (1 + gf);
+  const pfEx = (dn1Ex / (R - gf)) / Math.pow(1 + R, n);
+  const p0Ex = psEx + pfEx;
+
+  const dLabelsR2 = dR2.map((v, i) => `D${i + 1}=${v.toFixed(2)}`).join('、');
+  const dLabelsEx = dEx.map((v, i) => `D${i + 1}=${v.toFixed(4)}`).join('、');
+
+  outEl.innerHTML = `
+    <div class="ddm-compare-grid">
+      <div class="ddm-method-card">
+        <div style="font-weight:700; color:var(--primary); margin-bottom:6px;">方法一：逐期 D<sub>t</sub> 四捨五入至小數第 2 位</div>
+        <div><b>股利序列：</b>${dLabelsR2}；<b>D<sub>${n + 1}</sub></b> = ${dn1R2.toFixed(2)}</div>
+        <div><b>第一階段 P<sub>S</sub> (式 5-5)：</b>${pvR2List.map(x => x.toFixed(2)).join(' + ')} = <b>${psR2.toFixed(2)} 元</b></div>
+        <div><b>第二階段 P<sub>f</sub> (式 5-6)：</b>(${dn1R2.toFixed(2)} ÷ ${(rPct - gfPct).toFixed(2)}%) ÷ (1+${rPct}%)<sup>${n}</sup> = <b>${pfR2.toFixed(2)} 元</b></div>
+        <div style="margin-top:6px; font-size:15px;"><b>普通股現值 P<sub>0</sub> (式 5-7)：</b><span style="color:var(--primary); font-weight:800;">${p0R2.toFixed(2)} 元</span></div>
+      </div>
+      <div class="ddm-method-card is-alt">
+        <div style="font-weight:700; color:var(--positive); margin-bottom:6px;">方法二：全程不捨入精確計算（顯示四位小數）</div>
+        <div><b>股利序列：</b>${dLabelsEx}；<b>D<sub>${n + 1}</sub></b> ≈ ${dn1Ex.toFixed(4)}</div>
+        <div><b>第一階段 P<sub>S</sub> (式 5-5)：</b><b>${psEx.toFixed(4)} 元</b></div>
+        <div><b>第二階段 P<sub>f</sub> (式 5-6)：</b><b>${pfEx.toFixed(4)} 元</b></div>
+        <div style="margin-top:6px; font-size:15px;"><b>普通股現值 P<sub>0</sub> (式 5-7)：</b><span style="color:var(--positive); font-weight:800;">${p0Ex.toFixed(2)} 元</span> <span style="font-size:12px; color:var(--text-muted);">(${p0Ex.toFixed(4)})</span></div>
+      </div>
+    </div>
+  `;
  }
 
  function saveDynamicThought(hwId) {
