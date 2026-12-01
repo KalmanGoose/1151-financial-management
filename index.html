@@ -5,6 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>115-1 財務管理｜小組知識庫與協同平台</title>
 
+<!-- iOS 主畫面全螢幕 App 與 PWA 設定 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="財管協同庫">
+<meta name="theme-color" id="theme-color-meta" content="#f4f6fa">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<script>
+  (function() {
+    var t = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    document.documentElement.style.colorScheme = t;
+    var m = document.getElementById('theme-color-meta');
+    if (m) m.setAttribute('content', t === 'dark' ? '#0f172a' : '#f4f6fa');
+  })();
+</script>
+
 <!-- 頂級字體排印系統 (Geist / Geist Mono) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2018,6 +2038,18 @@
 
  <button class="btn btn-primary" style="width: 100%; margin-top: 16px; padding: 8px;" onclick="document.getElementById('safari-modal').style.display='none'">我知道了</button>
  </div>
+</div>
+
+<!-- iOS Safari 加入主畫面引導提示 (僅非全螢幕模式顯示) -->
+<div id="ios-install-banner" class="ios-install-banner" style="display: none;" role="region" aria-label="安裝主畫面提示">
+ <div class="ios-install-content">
+  <img src="icons/apple-touch-icon.png" alt="App Icon" class="ios-install-icon">
+  <div class="ios-install-text">
+   <strong>加入 iPhone 主畫面全螢幕使用</strong>
+   <span>點選下方 Safari「分享」⎙ →「加入主畫面」</span>
+  </div>
+ </div>
+ <button class="ios-install-close" onclick="dismissIosInstallBanner()" aria-label="關閉提示">✕</button>
 </div>
 
 <div id="toast">操作成功！</div>

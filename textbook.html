@@ -2,8 +2,17 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>📖 財務管理（第六版）本機離線整理庫 ｜ Ch.1 ~ Ch.5 全收錄</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="財管電子書">
+<meta name="theme-color" content="#0f172a">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
 <style>
   :root {
@@ -580,9 +589,20 @@
   }
 
   @media (max-width: 992px) {
-    body { flex-direction: column; }
-    #sidebar { width: 100%; height: auto; position: static; }
-    #main-content { width: 100%; padding: 16px; }
+    html, body { overscroll-behavior-y: none; }
+    body { flex-direction: column; min-height: 100dvh; }
+    #sidebar {
+      width: 100%;
+      height: auto;
+      position: static;
+      padding-top: max(20px, calc(12px + env(safe-area-inset-top, 0px)));
+      padding-left: max(14px, env(safe-area-inset-left, 14px));
+      padding-right: max(14px, env(safe-area-inset-right, 14px));
+    }
+    #main-content {
+      width: 100%;
+      padding: 16px max(16px, env(safe-area-inset-right, 16px)) max(24px, env(safe-area-inset-bottom, 24px)) max(16px, env(safe-area-inset-left, 16px));
+    }
     .two-col-grid { grid-template-columns: 1fr; }
     .chapter-tabs-bar { flex-direction: column; }
     .ch-tab-btn { width: 100%; }

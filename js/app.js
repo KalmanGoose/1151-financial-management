@@ -19,6 +19,11 @@ function toggleTheme() {
 }
 
 function updateThemeBtnUI(theme) {
+  document.documentElement.style.colorScheme = theme;
+  const themeMeta = document.getElementById('theme-color-meta');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', theme === 'dark' ? '#0f172a' : '#f4f6fa');
+  }
   const btns = document.querySelectorAll('.theme-toggle-btn');
   btns.forEach(btn => {
     if (btn.classList.contains('mobile-icon-btn')) {
@@ -1013,7 +1018,53 @@ function filterRatioCategory(cat, btn) {
   }
  }
 
+ function isIosStandaloneMode() {
+  return window.navigator.standalone === true ||
+   (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+ }
+
+ function dismissIosInstallBanner() {
+  const banner = document.getElementById('ios-install-banner');
+  if (banner) banner.style.display = 'none';
+  localStorage.setItem('ios_install_dismissed', '1');
+ }
+
+ function initIosStandaloneExperience() {
+  const standalone = isIosStandaloneMode();
+  if (standalone) {
+   document.documentElement.classList.add('is-standalone');
+   // 避免 iOS 主畫面獨立 App 點擊同網域連結時跳出外部 Safari 視窗
+   document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href]');
+    if (!link) return;
+    const href = link.getAttribute('href');
+    if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+    if (link.target === '_blank') return;
+    try {
+     const url = new URL(href, window.location.href);
+     if (url.origin === window.location.origin) {
+      e.preventDefault();
+      window.location.href = url.href;
+     }
+    } catch (_) {}
+   });
+   return;
+  }
+
+  // 僅於 iOS Safari（非主畫面模式且未曾關閉）顯示輕量引導
+  const ua = window.navigator.userAgent || '';
+  const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|Line|FBAN|FBAV/i.test(ua);
+  if (isIos && isSafari && !localStorage.getItem('ios_install_dismissed')) {
+   const banner = document.getElementById('ios-install-banner');
+   if (banner) {
+    setTimeout(() => { banner.style.display = 'flex'; }, 1000);
+   }
+  }
+ }
+
  document.addEventListener('DOMContentLoaded', () => {
+  initIosStandaloneExperience();
   fetchIlearningHomeworks();
   initDynamicCms();
  });
